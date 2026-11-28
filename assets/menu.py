@@ -248,7 +248,6 @@ class Menu:
         marked_level_index: int = 0
         current_page_index: int = 0
         previous_page_index: int = current_page_index
-        changed_page: bool = False
         
 
         # finding current page index based on multiple pages
@@ -267,7 +266,6 @@ class Menu:
             if show_menu:
                 terminal_clearing.clear_terminal()
                 self._menu_front.print_levels_menu(current_page, mode)
-                print(current_page_index)
                 show_menu = False
 
             key_event: KeyboardEvent = keyboard.read_event(suppress=True)
@@ -358,7 +356,7 @@ class Menu:
 
     def shop_item_details_menu(self, selected_item: ShopItem) -> str:
         '''
-            Logic for handling shop item detals menu display and navigation
+            Logic for handling shop item details menu display and navigation
         '''
         show_menu: bool = True
         message: str = ""
