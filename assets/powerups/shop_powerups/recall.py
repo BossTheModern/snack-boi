@@ -17,7 +17,6 @@ class Recall(ShopItem):
         super().__init__('Recall', 20, textwrap.fill('Place it on the map and teleport back to it', width=50), SHOP_ITEM_LIMIT)
         self._active: bool = False
         self._duration: int = 3 # Duration in number of snacks eaten
-        self._active_duration: int = 0
         self._use_limit: int = 1 
         self._use_count: int = 0
 
@@ -77,21 +76,6 @@ class Recall(ShopItem):
         self._active_duration -= 1 
         if self._active_duration == 0:
             self.deactivate()
-               
-
-    def activate(self) -> None:
-        '''
-            Activates recall effect        
-        '''
-        if self.reached_usage_per_game():
-            print(f"Maximum number of uses per game ({self._use_limit}) reached.")
-        else:
-            self._active = True
-            self._active_duration = self._duration
-    
-    def deactivate(self) -> None:
-        self._active = False
-        self._use_count += 1
     
     def reset(self) -> None:
         self._use_count = 0
@@ -103,6 +87,3 @@ class Recall(ShopItem):
     
     def reached_usage_per_game(self) -> bool:
         return self._use_count == self._use_limit
-    
-    def complete_usage(self) -> None:
-        self._stock -= 1

@@ -32,6 +32,7 @@ class Menu:
     _menu_front: MenuFront = MenuFront()
     _shop: Shop = Shop()
     _account: Account
+    _page_size: int = 15
     
     _fancy_print: FancyPrinter = FancyPrinter()
 
@@ -76,7 +77,7 @@ class Menu:
                 return level
         
 
-    def mode_selection_menu(self, levels: List[Level]) -> None:
+    def mode_selection_menu(self) -> None:
         '''
             Logic for handling mode selection and displaying its menu
         '''
@@ -91,11 +92,11 @@ class Menu:
             key_event: KeyboardEvent = keyboard.read_event(suppress=True)
 
             if keyboard_utils.check_key_event(key_event, ModeSelection.CLASSIC_MODE.value):
-                self.levels_menu(levels, Gamemodes.CLASSIC.value)
+                self.levels_menu(Gamemodes.CLASSIC.value)
                 show_menu = True
                 break
             elif keyboard_utils.check_key_event(key_event, ModeSelection.ENDLESS_MODE.value):
-                self.levels_menu(levels, Gamemodes.ENDLESS.value)
+                self.levels_menu(Gamemodes.ENDLESS.value)
                 show_menu = True
                 break
             elif keyboard_utils.check_key_event(key_event, ModeSelection.BACK.value):
@@ -235,7 +236,7 @@ class Menu:
 
         return current_page_index
 
-    def levels_menu(self, levels: List[Level], mode: str) -> None:
+    def levels_menu(self, mode: str) -> None:
         '''
             Logic for handling endless levels navigation and selection
         '''
@@ -244,9 +245,22 @@ class Menu:
         show_menu: bool = True
 
         pages: List[List[Level]] = levels_set.paginate()
+        marked_level_index: int = 0
         current_page_index: int = 0
         previous_page_index: int = current_page_index
+        
+
+        # finding current page index based on multiple pages
+        for level in levels_set.get_items():
+            if level._selected:
+                break
+            marked_level_index += 1
+
+        current_page_index = marked_level_index // self._page_size
+        previous_page_index = current_page_index
         current_page: List[Level] = pages[current_page_index]
+        previous_page: List[Level] = current_page
+        
 
         while True:
             if show_menu:
@@ -284,12 +298,19 @@ class Menu:
             if keyboard_utils.check_key_event(key_event, StdNavigationOptions.LEFT.value) or keyboard_utils.check_key_event(key_event, StdNavigationOptions.RIGHT.value):
                 current_page_index = self.navigate_selection(key_event, current_page, current_page_index)
                 current_page = pages[current_page_index]
+                previous_page = pages[previous_page_index]
 
-                # Properly set the first level of the new page to be selected if the user navigates to a new page the first time
+            # Properly set selection upon page change
+            if current_page_index != previous_page_index:
                 if current_page_index > previous_page_index:
+                    previous_page[-1]._selected = False
                     current_page[0]._selected = True
-                    previous_page_index = current_page_index
-                show_menu = True
+                elif current_page_index < previous_page_index:
+                    previous_page[0]._selected = False
+                    current_page[-1]._selected = True
+                previous_page_index = current_page_index
+
+            show_menu = True
 
     def shop_menu(self) -> None:
         '''
@@ -335,7 +356,7 @@ class Menu:
 
     def shop_item_details_menu(self, selected_item: ShopItem) -> str:
         '''
-            Logic for handling shop item detals menu display and navigation
+            Logic for handling shop item details menu display and navigation
         '''
         show_menu: bool = True
         message: str = ""

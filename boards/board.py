@@ -6,6 +6,7 @@
 '''
 from typing import List
 from assets.position.position2d import Position2D
+from assets.teleport_pod.teleport_pods import TeleportPods
 from utils.consts import EMPTY_SPACE
 
 class Board:
@@ -13,6 +14,14 @@ class Board:
         self._width: int = abs(width)
         self._height: int = abs(height)
         self._board: List[List[str]] = [[EMPTY_SPACE for _ in range(width)] for _ in range(height)]
+        self._teleport_pods: TeleportPods = TeleportPods()
+
+    def set_teleport_pods(self) -> None:
+        for y, row in enumerate(self._board):
+            for x, space in enumerate(row):
+                if space == self._teleport_pods._entity:
+                    self._teleport_pods.add_position(Position2D(x, y))
+            
 
     def at(self, col: int, row: int) -> str:
         return self._board[row][col]
@@ -79,7 +88,7 @@ class Board:
                 return
             self._board[row-1][col-1 + i] = char
 
-    def add_obstacle(self, row: int, col: int, char: str) -> None:
+    def add_at(self, row: int, col: int, char: str) -> None:
         '''
             Adds an obstacle to the specified position on the board
         '''

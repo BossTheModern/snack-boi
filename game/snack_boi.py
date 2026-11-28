@@ -32,7 +32,7 @@ from assets.shop.shop_item import ShopItem
 from assets.shop.shop_items import ShopItems
 from assets.enums.enums import MainMenuOptions, MovementKeys, Gamemodes, MiscGameControls, SnackTypes
 from boards.board import Board
-from utils.consts import EMPTY_SHOP_ITEM, PLAYER_ENTITY
+from utils.consts import EMPTY_SHOP_ITEM, EMPTY_SPACE, PLAYER_ENTITY
 from utils import terminal_clearing
 
 
@@ -98,7 +98,6 @@ class Game:
 
     def activate_parallel_trap(self, parallel_trap: ParallelDimensionTrap, game_mode: str) -> None:
             parallel_trap.teleport_player(game_mode)
-        
     
     def game_loop(self, board: Board, game_mode: str) -> None:
         '''
@@ -122,6 +121,7 @@ class Game:
         
         owned_powerups: List[ShopItem] = self._account._owned_shop_items.get_items()
         powerup_index: int
+        message: str = ""
 
         # Eating flags for one time display
         recon_start_reached: bool = False
@@ -174,6 +174,10 @@ class Game:
         if self._active_shop_powerup._name == "Recall":
             self._active_shop_powerup.record_last_position(self._player._position)
 
+        if not board._teleport_pods.empty():
+            for pos in board._teleport_pods._positions:
+                occupied_positions.append(pos)
+
         # Game loop handling both modes
         while True:
             # Intro text before game display
@@ -185,7 +189,6 @@ class Game:
             if game_mode == Gamemodes.CLASSIC.value and self._snack._count >= levels_set.get_at(current_level_index)._win_cap:
                 self._game_utils.classic_game_win(current_level_index, levels_set.get_items(), self._account)
                 break
-            
 
             if show_state:
                 terminal_clearing.clear_terminal()
@@ -197,7 +200,11 @@ class Game:
                 
                 # Object tracker for debugging purposes
                 # debug.print_obj_tracker(occupied_positions, self._current_snack, traps, self._recon_snack)
-                show_state = False            
+                show_state = False
+                if message != "":
+                    print(message)
+                    message = ""
+                print()            
 
             key_event = keyboard.read_event(suppress=True)
 
@@ -209,7 +216,7 @@ class Game:
                 self._active_shop_powerup.activate()
                 show_state = True
             
-
+            # Handle player movement
             if key_event.event_type == keyboard.KEY_DOWN and key_event.name in MovementKeys._value2member_map_:
                 self._player.move_player(key_event, board, OBSTACLE_CHAR, self._player._position)
 
@@ -287,11 +294,18 @@ class Game:
                 self._recon_snack.reveal_position(board, traps)
                 self._game_utils._traps_revealed = True
                 occupied_positions.remove(self._recon_snack._position)
-            
+
             # Handle player eating any trap
             trap = next((t for t in traps if t._position == self._player._position), None)
-            if trap:
+
+            # lower shield duration only when player is not in the same space as trap
+            if not trap and self._active_shop_powerup._name == "Shield" and self._active_shop_powerup._active:
+                self._active_shop_powerup.use()
+                self._game_utils._protected = False
+
+            if trap and not (self._active_shop_powerup._name == "Shield" and self._active_shop_powerup._active):
                 # Check type and activate accordingly
+                # solution to prevent trap to still activate upon final shield usage
                 match trap._type:
                     case 'hunger': 
                         occupied_positions.remove(trap._position)
@@ -303,7 +317,33 @@ class Game:
                         traps.remove(trap)
                         occupied_positions.remove(trap._position)
                         self._game_utils._parallel_trap_eaten = True
-                    case _: print("No type found")        
+                    case _: print("No type found")
+            elif trap and self._active_shop_powerup._name == "Shield" and self._active_shop_powerup._active:
+                self._active_shop_powerup.protect()
+                self._game_utils._protected = True
+
+            # Shield should always protect when on same space as trap and shield is active, only count down once the player is no 
+            # longer in the same space as shield
+
+
+            # Handle teleporting the player to the other teleport pod when the player is on a teleport pod
+            tp_pod = next((tp for tp in board._teleport_pods._positions if tp == self._player._position), None)
+
+            # temp solution to maintain tp pod entity on the board
+            if not board._teleport_pods.empty() and not tp_pod:
+                for pos in board._teleport_pods._positions:
+                    board.set(pos.x, pos.y, board._teleport_pods._entity)
+
+            # Teleport playter to the other teleport pod upon stepping on a teleport pod
+            if tp_pod and not board._teleport_pods.is_teleported():
+                target_pos = next((tp for tp in board._teleport_pods._positions if not tp == self._player._position), None)
+                if target_pos:
+                    board.set(self._player._position.x, self._player._position.y, board._teleport_pods._entity)
+                    self._player._position.set(target_pos.x, target_pos.y)
+                    board.set(self._player._position.x, self._player._position.y, self._player._entity)
+                    board._teleport_pods.toggle_teleported()
+            elif board._teleport_pods.is_teleported() and not tp_pod:
+                board._teleport_pods.toggle_teleported()
         
         self.clear_owned_items(game_mode, current_level_index)
         self.clear_game_data()
@@ -334,7 +374,7 @@ class Game:
             key_event = keyboard.read_event(suppress=True)
 
             if keyboard_utils.check_key_event(key_event, MainMenuOptions.START_GAME.value):
-                self.menu.mode_selection_menu(levels_set.get_items())
+                self.menu.mode_selection_menu()
                 show_menu = True
             elif keyboard_utils.check_key_event(key_event, MainMenuOptions.SHOP_MENU.value):
                 self.menu.shop_menu()
