@@ -44,9 +44,9 @@ levels_set: Levels = Levels(
      Level(square_obstacle_grid_18),
      Level(square_obstacle_grid_19),
      Level(square_obstacle_grid_20),
-     Level(square_obstacle_grid_21, teleport_pods=TeleportPods()),
-     Level(square_obstacle_grid_22, teleport_pods=TeleportPods()),
-     Level(square_obstacle_grid_23, teleport_pods=TeleportPods()),
-     Level(square_obstacle_grid_24, teleport_pods=TeleportPods()),
-     Level(square_obstacle_grid_25, teleport_pods=TeleportPods()),]
+     Level(square_obstacle_grid_21),
+     Level(square_obstacle_grid_22),
+     Level(square_obstacle_grid_23),
+     Level(square_obstacle_grid_24),
+     Level(square_obstacle_grid_25),]
 )
