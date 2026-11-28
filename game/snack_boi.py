@@ -32,7 +32,7 @@ from assets.shop.shop_item import ShopItem
 from assets.shop.shop_items import ShopItems
 from assets.enums.enums import MainMenuOptions, MovementKeys, Gamemodes, MiscGameControls, SnackTypes
 from boards.board import Board
-from utils.consts import EMPTY_SHOP_ITEM, PLAYER_ENTITY
+from utils.consts import EMPTY_SHOP_ITEM, EMPTY_SPACE, PLAYER_ENTITY
 from utils import terminal_clearing
 
 
@@ -121,6 +121,7 @@ class Game:
         
         owned_powerups: List[ShopItem] = self._account._owned_shop_items.get_items()
         powerup_index: int
+        message: str = ""
 
         # Eating flags for one time display
         recon_start_reached: bool = False
@@ -173,6 +174,10 @@ class Game:
         if self._active_shop_powerup._name == "Recall":
             self._active_shop_powerup.record_last_position(self._player._position)
 
+        if not board._teleport_pods.empty():
+            for pos in board._teleport_pods._positions:
+                occupied_positions.append(pos)
+
         # Game loop handling both modes
         while True:
             # Intro text before game display
@@ -195,7 +200,11 @@ class Game:
                 
                 # Object tracker for debugging purposes
                 # debug.print_obj_tracker(occupied_positions, self._current_snack, traps, self._recon_snack)
-                show_state = False            
+                show_state = False
+                if message != "":
+                    print(message)
+                    message = ""
+                print()            
 
             key_event = keyboard.read_event(suppress=True)
 
@@ -315,7 +324,26 @@ class Game:
 
             # Shield should always protect when on same space as trap and shield is active, only count down once the player is no 
             # longer in the same space as shield
-                    
+
+
+            # Handle teleporting the player to the other teleport pod when the player is on a teleport pod
+            tp_pod = next((tp for tp in board._teleport_pods._positions if tp == self._player._position), None)
+
+            # temp solution to maintain tp pod entity on the board
+            if not board._teleport_pods.empty() and not tp_pod:
+                for pos in board._teleport_pods._positions:
+                    board.set(pos.x, pos.y, board._teleport_pods._entity)
+
+            # Teleport playter to the other teleport pod upon stepping on a teleport pod
+            if tp_pod and not board._teleport_pods.is_teleported():
+                target_pos = next((tp for tp in board._teleport_pods._positions if not tp == self._player._position), None)
+                if target_pos:
+                    board.set(self._player._position.x, self._player._position.y, board._teleport_pods._entity)
+                    self._player._position.set(target_pos.x, target_pos.y)
+                    board.set(self._player._position.x, self._player._position.y, self._player._entity)
+                    board._teleport_pods.toggle_teleported()
+            elif board._teleport_pods.is_teleported() and not tp_pod:
+                board._teleport_pods.toggle_teleported()
         
         self.clear_owned_items(game_mode, current_level_index)
         self.clear_game_data()
